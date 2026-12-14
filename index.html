@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>Make a RP Account</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151e32;--line:#2b3a56;--text:#edf3ff;--muted:#9eacc5;--accent:#8ca6ff;--good:#4ade80;--bad:#fca5a5}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#25365d 0,#0b1020 60%);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;padding:24px 14px}
+main{width:min(520px,100%);margin:4vh auto}.brand{text-align:center;margin-bottom:22px}.logo{font-size:clamp(38px,9vw,58px);font-weight:950;letter-spacing:-.07em}.logo span{color:#9eb2ff}.brand p{color:var(--muted);margin:6px 0}
+.card{background:#151e32ed;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 20px 60px #0005}
+.tabs{display:flex;gap:8px;margin-bottom:18px}.tabs button{flex:1;padding:11px;border:1px solid var(--line);border-radius:11px;background:#202d46;color:var(--muted);font-weight:800}.tabs button.active{background:#344b7a;color:white;border-color:#7894e8}
+label{display:block;font-size:13px;color:#c2cce0;font-weight:700;margin:13px 0 6px}input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid #3b4c6d;background:#0c1527;color:white;font:inherit;outline:none}input:focus{border-color:var(--accent)}.primary{width:100%;padding:14px;margin-top:18px;border:0;border-radius:12px;background:linear-gradient(110deg,#6f91ff,#9a7cff);color:white;font:900 16px system-ui;cursor:pointer}.primary:disabled{opacity:.5;cursor:wait}
+.note{font-size:12px;color:var(--muted);line-height:1.55;margin-top:14px}.message{min-height:22px;margin-top:12px;font-size:13px;line-height:1.5}.message.error{color:var(--bad)}.message.success{color:var(--good)}
+.hidden{display:none!important}.profile{border:1px solid var(--line);border-radius:14px;padding:15px;margin-top:15px;background:#101a2d}.profile strong{font-size:20px;display:block}.profile small{color:var(--muted)}.profile-actions{display:flex;gap:8px;margin-top:12px}.profile-actions button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:#243550;color:white;font-weight:750}
+.footer{text-align:center;color:#8493ad;font-size:12px;margin-top:18px}.email-private{font-size:12px;color:#9eacc5;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <header class="brand"><div class="logo">MAKE A <span>RP ACCOUNT.</span></div><p>One identity for your separate HTML projects.</p></header>
+  <section class="card">
+    <div id="authForms">
+      <div class="tabs"><button id="signupTab" class="active" type="button">Create account</button><button id="signinTab" type="button">Sign in</button></div>
+      <form id="authForm">
+        <div id="nameWrap"><label for="displayName">Display name</label><input id="displayName" maxlength="24" autocomplete="nickname" placeholder="What should your projects call you?"></div>
+        <label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
+        <label for="password">Password</label><input id="password" type="password" minlength="8" autocomplete="current-password" required placeholder="At least 8 characters">
+        <button class="primary" id="submitBtn" type="submit">Create RP Account</button>
+      </form>
+      <div id="message" class="message" role="status"></div>
+      <p class="note">Your display name is what connected projects show. Your email is used only for account sign-in and is not displayed as your project identity. One email address can register one RP Account.</p>
+    </div>
+    <div id="signedIn" class="hidden">
+      <h2 style="margin:0 0 5px">Your RP Account</h2>
+      <p style="color:var(--muted);margin:0">This display name is shared with connected projects on the same website origin.</p>
+      <div class="profile"><strong id="currentName">RP Account</strong><small>Connected identity</small><div class="email-private" id="emailPrivate"></div></div>
+      <form id="nameForm">
+        <label for="newDisplayName">Display name</label><input id="newDisplayName" maxlength="24" required autocomplete="nickname">
+        <button class="primary" type="submit">Save display name</button>
+      </form>
+      <div class="profile-actions"><button id="refreshBtn" type="button">Refresh session</button><button id="signoutBtn" type="button">Sign out</button></div>
+    </div>
+    <div id="messageSigned" class="message" role="status"></div>
+  </section>
+  <div class="footer">RP Accounts · Separate apps, one display identity</div>
+</main>
+<script>
+(() => {
+  const CFG={url:"https://oohavllgoxgxnucujsit.supabase.co",key:"sb_publishable_QRXHiJ4Rm1BAsB-JQwDgLw_rJfTiP4U",storageKey:"rp.auth.session.v1"};
+  const $=id=>document.getElementById(id);
+  let mode="signup", currentUser=null;
+  const read=()=>{try{return JSON.parse(localStorage.getItem(CFG.storageKey)||"null")}catch{return null}};
+  const write=s=>s?localStorage.setItem(CFG.storageKey,JSON.stringify(s)):localStorage.removeItem(CFG.storageKey);
+  const headers=t=>({apikey:CFG.key,Authorization:"Bearer "+(t||CFG.key),"Content-Type":"application/json"});
+  async function api(path,method="GET",body=null,token=null){
+    const res=await fetch(CFG.url+"/auth/v1"+path,{method,headers:headers(token),body:body?JSON.stringify(body):undefined});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.msg||data.message||data.error_description||data.error||"Request failed ("+res.status+")");
+    return data;
+  }
+  const nameOf=u=>u?.user_metadata?.display_name?.trim()||"RP Account";
+  function showMessage(el,msg,type=""){el.textContent=msg;el.className="message "+type}
+  function setMode(next){
+    mode=next;$("signupTab").classList.toggle("active",mode==="signup");$("signinTab").classList.toggle("active",mode==="signin");$("password").minLength=mode==="signup"?8:1;
+    $("nameWrap").classList.toggle("hidden",mode!=="signup");
+    $("submitBtn").textContent=mode==="signup"?"Create RP Account":"Sign in";
+    $("password").autocomplete=mode==="signup"?"new-password":"current-password";
+    showMessage($("message"),"");
+  }
+  function showSignedIn(user){
+    currentUser=user;$("authForms").classList.add("hidden");$("signedIn").classList.remove("hidden");
+    $("currentName").textContent=nameOf(user);$("newDisplayName").value=user?.user_metadata?.display_name||"";
+    // Email is shown only in account settings, never in connected project badges.
+    $("emailPrivate").textContent=user?.email?"Sign-in email: "+user.email:"";
+  }
+  function showSignedOut(){
+    currentUser=null;$("signedIn").classList.add("hidden");$("authForms").classList.remove("hidden");
+  }
+  async function restore(){
+    let s=read();if(!s?.access_token){showSignedOut();return}
+    try{
+      if(s.expires_at&&Date.now()>s.expires_at-60000&&s.refresh_token){
+        const d=await api("/token?grant_type=refresh_token","POST",{refresh_token:s.refresh_token});
+        s={...s,...d,expires_at:Date.now()+Number(d.expires_in||3600)*1000};write(s);
+      }
+      const user=await api("/user","GET",null,s.access_token);s.user=user;write(s);showSignedIn(user);
+    }catch{write(null);showSignedOut()}
+  }
+  $("signupTab").onclick=()=>setMode("signup");$("signinTab").onclick=()=>setMode("signin");
+  $("authForm").onsubmit=async e=>{
+    e.preventDefault();const btn=$("submitBtn");btn.disabled=true;showMessage($("message"),"Working…");
+    const email=$("email").value.trim(),password=$("password").value;
+    try{
+      let d;
+      if(mode==="signup"){
+        const display_name=$("displayName").value.trim();
+        if(display_name.length<2||display_name.length>24)throw new Error("Display name must be 2–24 characters.");
+        d=await api("/signup","POST",{email,password,data:{display_name}});
+      }else d=await api("/token?grant_type=password","POST",{email,password});
+      if(d.access_token){
+        const s={...d,expires_at:Date.now()+Number(d.expires_in||3600)*1000};write(s);
+        const user=d.user||await api("/user","GET",null,d.access_token);s.user=user;write(s);showSignedIn(user);
+        showMessage($("messageSigned"),"You're signed in. Connected projects can now show your display name.","success");
+      }else{
+        setMode("signin");
+        showMessage($("message"),"Account created. Check your inbox if email confirmation is enabled, then return here and sign in.","success");
+      }
+    }catch(err){showMessage($("message"),err.message||"Could not complete that request.","error")}
+    finally{btn.disabled=false}
+  };
+  $("nameForm").onsubmit=async e=>{
+    e.preventDefault();const s=read(),token=s?.access_token,name=$("newDisplayName").value.trim();
+    if(!token){showMessage($("messageSigned"),"Please sign in again.","error");return}
+    if(name.length<2||name.length>24){showMessage($("messageSigned"),"Display name must be 2–24 characters.","error");return}
+    try{
+      const updated=await api("/user","PUT",{data:{...(currentUser?.user_metadata||{}),display_name:name}},token);
+      s.user=updated;write(s);showSignedIn(updated);showMessage($("messageSigned"),"Display name saved. Your connected projects will use it.","success");
+      window.dispatchEvent(new StorageEvent("storage",{key:CFG.storageKey,newValue:JSON.stringify(s)}));
+    }catch(err){showMessage($("messageSigned"),err.message||"Could not save display name.","error")}
+  };
+  $("refreshBtn").onclick=restore;
+  $("signoutBtn").onclick=async()=>{
+    const s=read();try{if(s?.access_token)await api("/logout","POST",null,s.access_token)}catch{}
+    write(null);showSignedOut();showMessage($("messageSigned"),"Signed out.","success");
+  };
+  window.addEventListener("storage",e=>{if(e.key===CFG.storageKey)restore()});
+  restore();
+})();
+</script>
+</body>
+</html>
